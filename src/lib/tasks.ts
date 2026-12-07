@@ -178,6 +178,51 @@ export async function getTasks(statuses: readonly TaskStatus[]): Promise<TasksRe
   return { tasks: visibleTaskRows.map(mapTask), error: null };
 }
 
+// The mobile test screen is intentionally available without a signed-in user.
+// It relies on the temporary anonymous Supabase policies configured for testing.
+export async function getPublicMobileTasks(statuses: readonly TaskStatus[]): Promise<TasksResult> {
+  const supabase = await createClient();
+  const initialResult = await supabase
+    .from("tasks")
+    .select(taskFields)
+    .in("status", [...statuses])
+    .order("due_date", { ascending: true, nullsFirst: false })
+    .order("created_at", { ascending: false });
+  let data: unknown = initialResult.data;
+  let error: { code?: string; message?: string } | null = initialResult.error;
+
+  if (shouldUseLegacyTaskFields(error)) {
+    const withoutAssigneeResult = await supabase
+      .from("tasks")
+      .select(taskFieldsWithoutAssignee)
+      .in("status", [...statuses])
+      .order("due_date", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: false });
+    data = withoutAssigneeResult.data;
+    error = withoutAssigneeResult.error;
+  }
+
+  if (shouldUseLegacyTaskFields(error)) {
+    const legacyResult = await supabase
+      .from("tasks")
+      .select(legacyTaskFields)
+      .in("status", [...statuses])
+      .order("due_date", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: false });
+    data = legacyResult.data;
+    error = legacyResult.error;
+  }
+
+  if (error) {
+    return {
+      tasks: [],
+      error: "Мобільний доступ поки не отримав задачі. У Supabase SQL Editor виконайте файл supabase/task-mobile-public-test.sql.",
+    };
+  }
+
+  return { tasks: ((data ?? []) as TaskRow[]).map(mapTask), error: null };
+}
+
 export async function getGanttSetupError(): Promise<string | null> {
   await getTaskUserContext();
   const supabase = await createClient();

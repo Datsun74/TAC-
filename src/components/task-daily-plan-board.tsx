@@ -14,6 +14,7 @@ type TaskDailyPlanBoardProps = Readonly<{
   tasks: readonly Task[];
   memberName: string;
   testMode: boolean;
+  publicMode?: boolean;
 }>;
 
 type DailyColumn = "today" | "tomorrow";
@@ -45,15 +46,19 @@ function planLabel(task: Task, today: string, tomorrow: string) {
   return `${day} · ${hourLabel(task.dailyPlanHour)}`;
 }
 
-function planErrorMessage() {
+function planErrorMessage(publicMode: boolean) {
+  if (publicMode) {
+    return "Не вдалося змінити задачу. Для тестового мобільного екрана виконайте supabase/task-mobile-public-test.sql у Supabase SQL Editor.";
+  }
   return "Не вдалося оновити денний план. Перевірте, чи виконано файл supabase/task-daily-plan.sql у Supabase SQL Editor.";
 }
 
-function CompactTaskCard({ task, today, tomorrow, testMode, onStart, onClear, onComplete, draggable, onDragEnd, onDragStart }: Readonly<{
+function CompactTaskCard({ task, today, tomorrow, testMode, publicMode = false, onStart, onClear, onComplete, draggable, onDragEnd, onDragStart }: Readonly<{
   task: Task;
   today: string;
   tomorrow: string;
   testMode: boolean;
+  publicMode?: boolean;
   onStart?: () => void;
   onClear?: () => void;
   onComplete?: () => void;
@@ -61,7 +66,7 @@ function CompactTaskCard({ task, today, tomorrow, testMode, onStart, onClear, on
   onDragEnd?: () => void;
   onDragStart?: (event: DragEvent<HTMLElement>) => void;
 }>) {
-  const title = testMode
+  const title = testMode || publicMode
     ? task.title
     : <Link className="font-semibold text-stone-950 hover:text-amber-800 hover:underline" draggable={false} href={`/tasks/${task.id}`}>{task.title}</Link>;
 
@@ -81,8 +86,8 @@ function CompactTaskCard({ task, today, tomorrow, testMode, onStart, onClear, on
   );
 }
 
-function DeadlineTaskCard({ task, testMode }: Readonly<{ task: Task; testMode: boolean }>) {
-  const title = testMode
+function DeadlineTaskCard({ task, testMode, publicMode = false }: Readonly<{ task: Task; testMode: boolean; publicMode?: boolean }>) {
+  const title = testMode || publicMode
     ? task.title
     : <Link className="font-semibold text-stone-950 hover:text-amber-800 hover:underline" href={`/tasks/${task.id}`}>{task.title}</Link>;
 
@@ -92,7 +97,7 @@ function DeadlineTaskCard({ task, testMode }: Readonly<{ task: Task; testMode: b
   </article>;
 }
 
-export function TaskDailyPlanBoard({ tasks, memberName, testMode }: TaskDailyPlanBoardProps) {
+export function TaskDailyPlanBoard({ tasks, memberName, testMode, publicMode = false }: TaskDailyPlanBoardProps) {
   const router = useRouter();
   const localTasks = useSyncExternalStore(subscribeToLocalTasks, () => (testMode ? readLocalTestTasks() : tasks), () => tasks);
   const [overriddenItems, setOverriddenItems] = useState<readonly Task[] | null>(null);
@@ -148,7 +153,7 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode }: TaskDailyPla
     const { error: updateError } = await supabase.from("tasks").update(fields).eq("id", taskId);
     if (updateError) {
       setOverriddenItems(previousItems);
-      setError(planErrorMessage());
+      setError(planErrorMessage(publicMode));
       setPendingTaskId(null);
       return;
     }
@@ -271,7 +276,7 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode }: TaskDailyPla
     return (
       <section className={`min-h-[4.6rem] border-l border-t border-stone-200 p-1.5 ${column === "today" ? "bg-amber-50/40" : column === "tomorrow" ? "bg-sky-50/30" : "bg-emerald-50/30"} ${isCurrentTarget ? "ring-2 ring-inset ring-amber-700" : ""}`} key={`${column}-${planHour}`} onDragOver={canDrop ? (event) => allowDrop(event, planDate, planHour) : undefined} onDrop={canDrop ? (event) => dropTask(event, planDate, planHour) : undefined} style={{ gridColumnStart: column === "today" ? 3 : column === "tomorrow" ? 4 : 5, gridRowStart: rowStart }}>
         <div className="space-y-1">
-          {scheduledTasks.map((task) => <CompactTaskCard draggable={task.status === "in_progress" && pendingTaskId !== task.id} key={task.id} onClear={task.status === "in_progress" ? () => void clearPlan(task.id) : undefined} onComplete={task.status === "in_progress" ? () => void completeTask(task.id) : undefined} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}
+          {scheduledTasks.map((task) => <CompactTaskCard draggable={task.status === "in_progress" && pendingTaskId !== task.id} key={task.id} onClear={task.status === "in_progress" ? () => void clearPlan(task.id) : undefined} onComplete={task.status === "in_progress" ? () => void completeTask(task.id) : undefined} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}
           {scheduledTasks.length === 0 && canDrop ? <p className="px-1 py-2 text-[10px] text-stone-400">{isCurrentTarget ? "Відпустіть задачу" : ""}</p> : null}
         </div>
       </section>
@@ -284,7 +289,7 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode }: TaskDailyPla
     return <section className={`rounded-2xl border p-3 ${column === "today" ? "border-amber-200 bg-amber-50/60" : "border-sky-200 bg-sky-50/60"}`}>
       <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-stone-950">{column === "today" ? "Сьогодні" : "Завтра"}</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{visible.length}</span></div>
       <div className="mt-3 space-y-2">
-        {visible.map((task) => <div className="flex gap-2" key={task.id}><p className="w-10 shrink-0 pt-1 text-xs font-semibold text-stone-500">{hourLabel(task.dailyPlanHour as number)}</p><div className="min-w-0 flex-1"><CompactTaskCard draggable={pendingTaskId !== task.id} onClear={() => void clearPlan(task.id)} onComplete={() => void completeTask(task.id)} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} task={task} testMode={testMode} today={today} tomorrow={tomorrow} /></div></div>)}
+        {visible.map((task) => <div className="flex gap-2" key={task.id}><p className="w-10 shrink-0 pt-1 text-xs font-semibold text-stone-500">{hourLabel(task.dailyPlanHour as number)}</p><div className="min-w-0 flex-1"><CompactTaskCard draggable={pendingTaskId !== task.id} onClear={() => void clearPlan(task.id)} onComplete={() => void completeTask(task.id)} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} /></div></div>)}
         {visible.length === 0 ? <p className="rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">Перетягніть сюди задачу зі списку «У процесі» на великому екрані.</p> : null}
       </div>
     </section>;
@@ -299,16 +304,16 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode }: TaskDailyPla
       </section>
       {error ? <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm leading-6 text-red-800" role="alert">{error}</p> : null}
       <section className="mt-4 grid gap-3 md:grid-cols-2" aria-label="Найближчі строки задач">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3"><div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-stone-950">Строк сьогодні</h2><p className="mt-0.5 text-[11px] text-stone-600">{today}</p></div><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-amber-900">{dueTodayTasks.length}</span></div><div className="mt-3 space-y-2">{dueTodayTasks.map((task) => <DeadlineTaskCard key={task.id} task={task} testMode={testMode} />)}{dueTodayTasks.length === 0 ? <p className="rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">На сьогодні строків немає.</p> : null}</div></div>
-        <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-3"><div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-stone-950">Строк завтра</h2><p className="mt-0.5 text-[11px] text-stone-600">{tomorrow}</p></div><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-sky-900">{dueTomorrowTasks.length}</span></div><div className="mt-3 space-y-2">{dueTomorrowTasks.map((task) => <DeadlineTaskCard key={task.id} task={task} testMode={testMode} />)}{dueTomorrowTasks.length === 0 ? <p className="rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">На завтра строків немає.</p> : null}</div></div>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3"><div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-stone-950">Строк сьогодні</h2><p className="mt-0.5 text-[11px] text-stone-600">{today}</p></div><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-amber-900">{dueTodayTasks.length}</span></div><div className="mt-3 space-y-2">{dueTodayTasks.map((task) => <DeadlineTaskCard key={task.id} publicMode={publicMode} task={task} testMode={testMode} />)}{dueTodayTasks.length === 0 ? <p className="rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">На сьогодні строків немає.</p> : null}</div></div>
+        <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-3"><div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-stone-950">Строк завтра</h2><p className="mt-0.5 text-[11px] text-stone-600">{tomorrow}</p></div><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-sky-900">{dueTomorrowTasks.length}</span></div><div className="mt-3 space-y-2">{dueTomorrowTasks.map((task) => <DeadlineTaskCard key={task.id} publicMode={publicMode} task={task} testMode={testMode} />)}{dueTomorrowTasks.length === 0 ? <p className="rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">На завтра строків немає.</p> : null}</div></div>
       </section>
-      {plannedStartTasks.length > 0 ? <section className="mt-4 rounded-2xl border border-violet-200 bg-violet-50/70 p-3" aria-label="Задачі з простроченим плановим стартом"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="text-sm font-bold text-stone-950">Прострочений старт</h2><p className="mt-1 text-xs leading-5 text-stone-600">Дата старту вже минула, але задача ще не переведена в «У процесі». Натисніть «Взяти у процес», після чого вона з’явиться у першій колонці.</p></div><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{plannedStartTasks.length}</span></div><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{plannedStartTasks.map((task) => <CompactTaskCard key={task.id} onStart={() => void startPlannedTask(task.id)} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}</div></section> : null}
+      {plannedStartTasks.length > 0 ? <section className="mt-4 rounded-2xl border border-violet-200 bg-violet-50/70 p-3" aria-label="Задачі з простроченим плановим стартом"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 className="text-sm font-bold text-stone-950">Прострочений старт</h2><p className="mt-1 text-xs leading-5 text-stone-600">Дата старту вже минула, але задача ще не переведена в «У процесі». Натисніть «Взяти у процес», після чого вона з’явиться у першій колонці.</p></div><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{plannedStartTasks.length}</span></div><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{plannedStartTasks.map((task) => <CompactTaskCard key={task.id} onStart={() => void startPlannedTask(task.id)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}</div></section> : null}
 
       <div className="mt-6 grid gap-3 lg:hidden">
         <section className="rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
           <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-stone-950">У процесі</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{inProgressTasks.length}</span></div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">{inProgressTasks.map((task) => <div className="rounded-xl border border-stone-200 bg-white p-2" key={task.id}>
-            <CompactTaskCard draggable={pendingTaskId !== task.id} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />
+            <CompactTaskCard draggable={pendingTaskId !== task.id} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />
             <label className="mt-2 block"><span className="sr-only">Запланувати задачу «{task.title}»</span><select className="min-h-8 w-full rounded-lg border border-stone-300 bg-white px-2 text-xs text-stone-800" defaultValue="" disabled={pendingTaskId === task.id} onChange={(event) => {
               if (!event.target.value) return;
               const [planDate, hourValue] = event.target.value.split("|");
@@ -320,7 +325,7 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode }: TaskDailyPla
         </section>
         {renderMobileSchedule("today")}
         {renderMobileSchedule("tomorrow")}
-        <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3"><div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-stone-950">Виконано сьогодні</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{todayCompletedTasks.length}</span></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{todayCompletedTasks.map((task) => <CompactTaskCard key={task.id} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}</div></section>
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3"><div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-stone-950">Виконано сьогодні</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{todayCompletedTasks.length}</span></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{todayCompletedTasks.map((task) => <CompactTaskCard key={task.id} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}</div></section>
       </div>
 
       <section className="mt-6 hidden overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:block" aria-label="Щоденна дошка задач за годинами">
@@ -334,7 +339,7 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode }: TaskDailyPla
           {hours.map((hour, index) => <div className="border-t border-stone-200 bg-stone-50 px-2 pt-2 text-center text-xs font-semibold text-stone-500" key={hour} style={{ gridColumnStart: 1, gridRowStart: index + 2 }}>{hourLabel(hour)}</div>)}
           <section className="row-span-13 min-h-0 border-l border-stone-200 bg-sky-50/20 p-2" style={{ gridColumnStart: 2, gridRowStart: 2 }}>
             <div className="space-y-2">
-              {inProgressTasks.map((task) => <CompactTaskCard draggable={pendingTaskId !== task.id} key={task.id} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}
+              {inProgressTasks.map((task) => <CompactTaskCard draggable={pendingTaskId !== task.id} key={task.id} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />)}
               {inProgressTasks.length === 0 ? <p className="rounded-xl bg-white px-3 py-3 text-xs leading-5 text-stone-500">Переведіть задачу в «У процесі» на загальному Канбані, і вона з’явиться тут.</p> : null}
             </div>
           </section>
