@@ -423,6 +423,11 @@ function NodeCreateForm({ currentUserName, disabled, level, parentId, taskId, on
   const [error, setError] = useState("");
   const label = level === "division" ? "підрозділ" : "відділ";
 
+  function setNodeTitle(value: string) {
+    setTitle(value);
+    if (error) setError("");
+  }
+
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (title.trim().length < 2) {
@@ -438,7 +443,7 @@ function NodeCreateForm({ currentUserName, disabled, level, parentId, taskId, on
       .single();
     setSaving(false);
     if (createError || !data) {
-      setError(`Не вдалося додати ${label}. Перевірте налаштування Хошин Канрі.`);
+      setError(createError?.message ? `Не вдалося додати ${label}: ${createError.message}` : `Не вдалося додати ${label}. Перевірте налаштування Хошин Канрі.`);
       return;
     }
     const mapped = mapNode(data as NodeRow);
@@ -451,13 +456,15 @@ function NodeCreateForm({ currentUserName, disabled, level, parentId, taskId, on
   }
 
   return (
-    <form className="flex flex-col gap-2 rounded-xl border border-dashed border-stone-300 bg-white/70 p-3 sm:flex-row sm:items-start" onSubmit={(event) => void create(event)}>
-      <label className="min-w-0 flex-1">
-        <span className="sr-only">Назва {label}у</span>
-        <input className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none placeholder:text-stone-400 focus:border-amber-700 focus:ring-2 focus:ring-amber-100 disabled:bg-stone-100" disabled={disabled || saving} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder={`Назва ${label}у`} value={title} />
-      </label>
-      <button className="rounded-lg border border-amber-800 px-3 py-2 text-sm font-bold text-amber-900 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50" disabled={disabled || saving} type="submit">{saving ? "Додаю…" : `+ ${level === "division" ? "Підрозділ" : "Відділ"}`}</button>
-      {error ? <p aria-live="assertive" className="basis-full text-xs font-medium text-red-700">{error}</p> : null}
+    <form className="rounded-xl border border-dashed border-stone-300 bg-white/70 p-3" onSubmit={(event) => void create(event)}>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <label className="min-w-0">
+          <span className="sr-only">Назва {label}у</span>
+          <input className="min-h-10 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none placeholder:text-stone-400 focus:border-amber-700 focus:ring-2 focus:ring-amber-100 disabled:bg-stone-100" disabled={disabled || saving} maxLength={160} onChange={(event) => setNodeTitle(event.target.value)} placeholder={`Назва ${label}у`} value={title} />
+        </label>
+        <button className="min-h-10 rounded-lg border border-amber-800 px-3 py-2 text-sm font-bold text-amber-900 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50" disabled={disabled || saving} type="submit">{saving ? "Додаю…" : `+ ${level === "division" ? "Підрозділ" : "Відділ"}`}</button>
+      </div>
+      {error ? <p aria-live="assertive" className="mt-2 text-xs font-medium text-red-700">{error}</p> : null}
     </form>
   );
 }
