@@ -276,15 +276,18 @@ function CentralPlanEditor({ currentUserName, disabled, onSaved, plan, task }: R
   const [values, setValues] = useState(() => valuesFromPlan(plan, task.createdByName));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
 
   function setField(field: keyof HoshinValues, value: string) {
     setValues((previous) => ({ ...previous, [field]: value }));
+    setSaved(false);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
+    setSaved(false);
     const now = new Date().toISOString();
     const { data, error: saveError } = await createClient()
       .from("task_hoshin_plans")
@@ -304,10 +307,11 @@ function CentralPlanEditor({ currentUserName, disabled, onSaved, plan, task }: R
     setSaving(false);
 
     if (saveError || !data) {
-      setError("Не вдалося зберегти центральний рівень. Перевірте налаштування Хошин Канрі у Supabase.");
+      setError(saveError?.message ? `Не вдалося зберегти центральний рівень: ${saveError.message}` : "Не вдалося зберегти центральний рівень. Перевірте налаштування Хошин Канрі у Supabase.");
       return;
     }
     onSaved(mapPlan(data as PlanRow));
+    setSaved(true);
   }
 
   return (
@@ -323,7 +327,7 @@ function CentralPlanEditor({ currentUserName, disabled, onSaved, plan, task }: R
       <HoshinFields disabled={disabled || saving} onChange={setField} values={values} />
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="rounded-xl bg-amber-800 px-4 py-2 text-sm font-bold text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-60" disabled={disabled || saving} type="submit">{saving ? "Збереження…" : "Зберегти центральний рівень"}</button>
-        {error ? <p aria-live="assertive" className="text-sm font-medium text-red-700">{error}</p> : <ProposalMeta author={plan?.proposalAuthorName ?? null} updatedAt={plan?.proposalUpdatedAt ?? null} />}
+        {error ? <p aria-live="assertive" className="text-sm font-medium text-red-700">{error}</p> : saved ? <p aria-live="polite" className="text-sm font-semibold text-emerald-700">✓ Збережено</p> : <ProposalMeta author={plan?.proposalAuthorName ?? null} updatedAt={plan?.proposalUpdatedAt ?? null} />}
       </div>
     </form>
   );
@@ -340,9 +344,16 @@ function NodeEditor({ currentUserName, disabled, node, onDeleted, onSaved }: Rea
   const [title, setTitle] = useState(node.title);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
 
   function setField(field: keyof HoshinValues, value: string) {
     setValues((previous) => ({ ...previous, [field]: value }));
+    setSaved(false);
+  }
+
+  function setNodeTitle(value: string) {
+    setTitle(value);
+    setSaved(false);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -353,6 +364,7 @@ function NodeEditor({ currentUserName, disabled, node, onDeleted, onSaved }: Rea
     }
     setSaving(true);
     setError("");
+    setSaved(false);
     const { data, error: saveError } = await createClient()
       .from("task_hoshin_nodes")
       .update({
@@ -371,11 +383,14 @@ function NodeEditor({ currentUserName, disabled, node, onDeleted, onSaved }: Rea
       .single();
     setSaving(false);
     if (saveError || !data) {
-      setError("Не вдалося зберегти цей рівень. Спробуйте ще раз.");
+      setError(saveError?.message ? `Не вдалося зберегти цей рівень: ${saveError.message}` : "Не вдалося зберегти цей рівень. Спробуйте ще раз.");
       return;
     }
     const mapped = mapNode(data as NodeRow);
-    if (mapped) onSaved(mapped);
+    if (mapped) {
+      onSaved(mapped);
+      setSaved(true);
+    }
   }
 
   async function remove() {
@@ -397,14 +412,14 @@ function NodeEditor({ currentUserName, disabled, node, onDeleted, onSaved }: Rea
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <label className="min-w-0 flex-1">
           <span className="text-xs font-bold tracking-[0.14em] text-sky-800 uppercase">{levelLabel}</span>
-          <input className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base font-bold text-stone-950 outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-100 disabled:bg-stone-100" disabled={disabled || saving} maxLength={160} onChange={(event) => setTitle(event.target.value)} value={title} />
+          <input className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base font-bold text-stone-950 outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-100 disabled:bg-stone-100" disabled={disabled || saving} maxLength={160} onChange={(event) => setNodeTitle(event.target.value)} value={title} />
         </label>
         <button className="rounded-lg px-2.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50" disabled={disabled || saving} onClick={() => void remove()} type="button">Видалити</button>
       </div>
       <HoshinFields disabled={disabled || saving} onChange={setField} values={values} />
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-bold text-white hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-60" disabled={disabled || saving} type="submit">{saving ? "Збереження…" : "Зберегти"}</button>
-        {error ? <p aria-live="assertive" className="text-sm font-medium text-red-700">{error}</p> : <ProposalMeta author={node.proposalAuthorName} updatedAt={node.proposalUpdatedAt} />}
+        {error ? <p aria-live="assertive" className="text-sm font-medium text-red-700">{error}</p> : saved ? <p aria-live="polite" className="text-sm font-semibold text-emerald-700">✓ Збережено</p> : <ProposalMeta author={node.proposalAuthorName} updatedAt={node.proposalUpdatedAt} />}
       </div>
     </form>
   );
@@ -421,11 +436,13 @@ function NodeCreateForm({ currentUserName, disabled, level, parentId, taskId, on
   const [title, setTitle] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const label = level === "division" ? "підрозділ" : "відділ";
 
   function setNodeTitle(value: string) {
     setTitle(value);
     if (error) setError("");
+    if (success) setSuccess("");
   }
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -436,6 +453,7 @@ function NodeCreateForm({ currentUserName, disabled, level, parentId, taskId, on
     }
     setSaving(true);
     setError("");
+    setSuccess("");
     const { data, error: createError } = await createClient()
       .from("task_hoshin_nodes")
       .insert({ task_id: taskId, parent_id: parentId, level, title: title.trim(), owner_name: currentUserName })
@@ -453,6 +471,7 @@ function NodeCreateForm({ currentUserName, disabled, level, parentId, taskId, on
     }
     setTitle("");
     onCreated(mapped);
+    setSuccess(`${level === "division" ? "Підрозділ" : "Відділ"} додано.`);
   }
 
   return (
@@ -465,6 +484,7 @@ function NodeCreateForm({ currentUserName, disabled, level, parentId, taskId, on
         <button className="min-h-10 rounded-lg border border-amber-800 px-3 py-2 text-sm font-bold text-amber-900 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50" disabled={disabled || saving} type="submit">{saving ? "Додаю…" : `+ ${level === "division" ? "Підрозділ" : "Відділ"}`}</button>
       </div>
       {error ? <p aria-live="assertive" className="mt-2 text-xs font-medium text-red-700">{error}</p> : null}
+      {success ? <p aria-live="polite" className="mt-2 text-xs font-semibold text-emerald-700">✓ {success}</p> : null}
     </form>
   );
 }
