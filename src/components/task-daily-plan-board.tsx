@@ -268,6 +268,32 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode, publicMode = f
     return source.filter((task) => task.dailyPlanDate === planDate && task.dailyPlanHour === planHour);
   }
 
+  function nextFreePlanHour(planDate: string) {
+    const occupiedHours = new Set(inProgressTasks
+      .filter((task) => task.dailyPlanDate === planDate && task.dailyPlanHour !== null)
+      .map((task) => task.dailyPlanHour));
+    return hours.find((hour) => !occupiedHours.has(hour)) ?? hours[0];
+  }
+
+  function renderMobileInProgressTask(task: Task) {
+    const todayHour = nextFreePlanHour(today);
+    const tomorrowHour = nextFreePlanHour(tomorrow);
+
+    return <div className="rounded-xl border border-stone-200 bg-white p-2" key={task.id}>
+      <CompactTaskCard draggable={pendingTaskId !== task.id} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button className="min-h-9 rounded-lg bg-amber-100 px-2 text-xs font-semibold text-amber-950 hover:bg-amber-200 disabled:cursor-wait disabled:opacity-60" disabled={pendingTaskId === task.id} onClick={() => void scheduleTask(task.id, today, todayHour)} type="button">На сьогодні · {hourLabel(todayHour)}</button>
+        <button className="min-h-9 rounded-lg bg-sky-100 px-2 text-xs font-semibold text-sky-950 hover:bg-sky-200 disabled:cursor-wait disabled:opacity-60" disabled={pendingTaskId === task.id} onClick={() => void scheduleTask(task.id, tomorrow, tomorrowHour)} type="button">На завтра · {hourLabel(tomorrowHour)}</button>
+      </div>
+      <label className="mt-2 block"><span className="sr-only">Інша година для задачі «{task.title}»</span><select className="min-h-9 w-full rounded-lg border border-stone-300 bg-white px-2 text-xs text-stone-800" defaultValue="" disabled={pendingTaskId === task.id} onChange={(event) => {
+        if (!event.target.value) return;
+        const [planDate, hourValue] = event.target.value.split("|");
+        void scheduleTask(task.id, planDate, Number(hourValue));
+        event.target.value = "";
+      }}><option value="">Обрати іншу дату або годину…</option>{[today, tomorrow].flatMap((planDate) => hours.map((hour) => <option key={`${planDate}-${hour}`} value={`${planDate}|${hour}`}>{planDate === today ? "Сьогодні" : "Завтра"} · {hourLabel(hour)}</option>))}</select></label>
+    </div>;
+  }
+
   function renderSlot(planDate: string, planHour: number, column: DailyColumn | "completed", rowStart: number) {
     const scheduledTasks = cardsFor(planDate, planHour, column === "completed");
     const targetKey = `${planDate}-${planHour}`;
@@ -290,7 +316,7 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode, publicMode = f
       <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-stone-950">{column === "today" ? "Сьогодні" : "Завтра"}</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{visible.length}</span></div>
       <div className="mt-3 space-y-2">
         {visible.map((task) => <div className="flex gap-2" key={task.id}><p className="w-10 shrink-0 pt-1 text-xs font-semibold text-stone-500">{hourLabel(task.dailyPlanHour as number)}</p><div className="min-w-0 flex-1"><CompactTaskCard draggable={pendingTaskId !== task.id} onClear={() => void clearPlan(task.id)} onComplete={() => void completeTask(task.id)} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} /></div></div>)}
-        {visible.length === 0 ? <p className="rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">Перетягніть сюди задачу зі списку «У процесі» на великому екрані.</p> : null}
+        {visible.length === 0 ? <p className="rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">На телефоні заплануйте задачу кнопками у блоці «У процесі» вище.</p> : null}
       </div>
     </section>;
   }
@@ -312,15 +338,8 @@ export function TaskDailyPlanBoard({ tasks, memberName, testMode, publicMode = f
       <div className="mt-6 grid gap-3 lg:hidden">
         <section className="rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
           <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-stone-950">У процесі</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-stone-700">{inProgressTasks.length}</span></div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">{inProgressTasks.map((task) => <div className="rounded-xl border border-stone-200 bg-white p-2" key={task.id}>
-            <CompactTaskCard draggable={pendingTaskId !== task.id} onDragEnd={stopDragging} onDragStart={(event) => startDragging(event, task)} publicMode={publicMode} task={task} testMode={testMode} today={today} tomorrow={tomorrow} />
-            <label className="mt-2 block"><span className="sr-only">Запланувати задачу «{task.title}»</span><select className="min-h-8 w-full rounded-lg border border-stone-300 bg-white px-2 text-xs text-stone-800" defaultValue="" disabled={pendingTaskId === task.id} onChange={(event) => {
-              if (!event.target.value) return;
-              const [planDate, hourValue] = event.target.value.split("|");
-              void scheduleTask(task.id, planDate, Number(hourValue));
-              event.target.value = "";
-            }}><option value="">Запланувати на…</option>{[today, tomorrow].flatMap((planDate) => hours.map((hour) => <option key={`${planDate}-${hour}`} value={`${planDate}|${hour}`}>{planDate === today ? "Сьогодні" : "Завтра"} · {hourLabel(hour)}</option>))}</select></label>
-          </div>)}</div>
+          <p className="mt-2 text-xs leading-5 text-stone-600">На телефоні оберіть «На сьогодні» або «На завтра». Перетягування лишається для великого екрана.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">{inProgressTasks.map(renderMobileInProgressTask)}</div>
           {inProgressTasks.length === 0 ? <p className="mt-3 rounded-xl bg-white/80 px-3 py-3 text-xs leading-5 text-stone-500">У загальному Канбані переведіть потрібну задачу в «У процесі» — після цього її можна запланувати тут.</p> : null}
         </section>
         {renderMobileSchedule("today")}
