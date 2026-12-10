@@ -752,7 +752,7 @@ export function TaskHoshinKanri({ currentUserName, initialNodes, initialPlans, s
         </div>
       </section>
 
-      {selectedTask ? <>
+      {selectedTask ? <div className="space-y-6" key={selectedTask.id}>
         <HoshinRelationshipMap nodes={selectedNodes} plan={selectedPlan} task={selectedTask} />
         <CentralPlanEditor currentUserName={currentUserName} disabled={disabled} key={selectedTask.id} onSaved={replacePlan} plan={selectedPlan} task={selectedTask} />
         <section className="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
@@ -764,7 +764,7 @@ export function TaskHoshinKanri({ currentUserName, initialNodes, initialPlans, s
         </section>
 
         <section className="grid gap-3 rounded-2xl border border-stone-200 bg-stone-100 p-4 text-sm leading-6 text-stone-700 sm:grid-cols-3"><div><p className="font-bold text-stone-950">Стратегічна задача</p><p>{taskHorizonLabels[selectedTask.horizon]} · {taskAreaLabels[selectedTask.area]}</p></div><div><p className="font-bold text-stone-950">Контекст</p><p>{selectedTask.projectName ? `Проєкт: ${selectedTask.projectName}` : `Простір: ${selectedTask.scopeName}`}</p></div><div><p className="font-bold text-stone-950">Стан задачі</p><p>{taskStatusLabels[selectedTask.status]}</p></div></section>
-      </> : null}
+      </div> : null}
     </div>
   );
 }
