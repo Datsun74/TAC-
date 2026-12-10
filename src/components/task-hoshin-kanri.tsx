@@ -127,7 +127,7 @@ function shortText(value: string, fallback: string) {
   return normalized.length > 150 ? `${normalized.slice(0, 147)}…` : normalized;
 }
 
-function HoshinRelationshipMap({ nodes, plan, task }: Readonly<{
+function LegacyHoshinRelationshipMap({ nodes, plan, task }: Readonly<{
   nodes: readonly TaskHoshinNode[];
   plan: TaskHoshinPlan | undefined;
   task: Task;
@@ -224,6 +224,186 @@ function HoshinRelationshipMap({ nodes, plan, task }: Readonly<{
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-xs font-bold tracking-[0.14em] text-violet-800 uppercase">{selectedInfo.level === "division" ? "Підкарта підрозділу" : "Підкарта відділу"} · коротка інформація</p><h3 className="mt-1 text-lg font-bold text-stone-950">{selectedInfo.title}</h3></div><a className="w-fit rounded-lg border border-violet-300 px-3 py-2 text-sm font-bold text-violet-900 hover:bg-violet-50" href={`#hoshin-node-${selectedInfo.id}`}>Редагувати цей рівень</a></div>
         <dl className="mt-3 grid gap-3 text-sm leading-6 sm:grid-cols-2"><div><dt className="font-bold text-stone-900">Що потрібно зробити</dt><dd className="mt-1 text-stone-600">{shortText(selectedInfo.action, "Ще не заповнено")}</dd></div><div><dt className="font-bold text-stone-900">Власник і метрика</dt><dd className="mt-1 text-stone-600">{selectedInfo.ownerName || "Власника ще не вказано"}<br />{selectedInfo.metricName || "Метрика ще не визначена"}{selectedInfo.metricTarget ? `: ${selectedInfo.metricTarget}` : ""}</dd></div><div><dt className="font-bold text-stone-900">Коментар виконавця</dt><dd className="mt-1 text-stone-600">{shortText(selectedInfo.executorComment, "Коментаря поки немає")}</dd></div><div><dt className="font-bold text-stone-900">Запропонована метрика</dt><dd className="mt-1 text-stone-600">{selectedInfo.proposedMetric || "Поки не запропоновано"}</dd></div></dl>
       </aside> : null}
+    </section>
+  );
+}
+
+function HoshinA3Card({ children, editHref, level, owner, parentTitle, proposalAuthorName, proposalUpdatedAt, task, title, updatedAt, values }: Readonly<{
+  children: readonly TaskHoshinNode[];
+  editHref: string;
+  level: "central" | TaskHoshinNodeLevel;
+  owner: string;
+  parentTitle: string | null;
+  proposalAuthorName: string | null;
+  proposalUpdatedAt: string | null;
+  task: Task;
+  title: string;
+  updatedAt: string;
+  values: HoshinValues;
+}>) {
+  const levelTitle = level === "central" ? "Центральна A3-карта" : level === "division" ? "A3-карта підрозділу" : "A3-карта відділу";
+  const relation = level === "central"
+    ? "Стратегічна ціль і погоджений каскад її виконання."
+    : level === "division"
+      ? `Внесок підрозділу «${title}» у досягнення центральної цілі.`
+      : `Внесок відділу «${title}» у результат підрозділу «${parentTitle ?? "не визначено"}».`;
+  const childLabel = level === "central" ? "Підрозділи, пов’язані з ціллю" : level === "division" ? "Відділи, пов’язані з підрозділом" : "Наступні рівні";
+
+  return (
+    <section aria-labelledby="hoshin-a3-title" className="rounded-3xl border-2 border-violet-300 bg-white p-4 shadow-sm sm:p-6" id="hoshin-a3-card">
+      <div className="flex flex-col gap-4 border-b border-violet-100 pb-4 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <p className="text-xs font-bold tracking-[0.14em] text-violet-800 uppercase">{levelTitle}</p>
+          <h3 className="mt-1 text-2xl font-bold text-stone-950" id="hoshin-a3-title">{title}</h3>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-600">{relation}</p>
+        </div>
+        <a className="w-fit rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-bold text-violet-950 hover:bg-violet-100" href={editHref}>Відкрити редагування</a>
+      </div>
+
+      {level === "central" ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+        <p className="text-xs font-bold tracking-wide text-amber-900 uppercase">Кінцевий результат стратегічної задачі</p>
+        <p className="mt-1 text-sm leading-6 text-stone-700">{task.goal || "Кінцеву мету ще не зазначено у задачі."}</p>
+      </div> : <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3">
+        <p className="text-xs font-bold tracking-wide text-sky-900 uppercase">Зв’язок у каскаді</p>
+        <p className="mt-1 text-sm leading-6 text-stone-700">{parentTitle ? `Цей рівень напряму підтримує «${parentTitle}».` : "Цей рівень напряму підтримує центральну стратегічну ціль."}</p>
+      </div>}
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="rounded-2xl bg-stone-50 p-4 sm:col-span-2 xl:col-span-1">
+          <p className="text-xs font-bold tracking-wide text-stone-500 uppercase">Що потрібно зробити</p>
+          <p className="mt-2 text-sm leading-6 text-stone-800">{values.action || "Дію ще не описано."}</p>
+        </div>
+        <div className="rounded-2xl bg-stone-50 p-4">
+          <p className="text-xs font-bold tracking-wide text-stone-500 uppercase">Ключова метрика</p>
+          <p className="mt-2 text-sm font-semibold leading-6 text-stone-900">{values.metricName || "Ще не визначено"}</p>
+        </div>
+        <div className="rounded-2xl bg-stone-50 p-4">
+          <p className="text-xs font-bold tracking-wide text-stone-500 uppercase">Ціль метрики</p>
+          <p className="mt-2 text-sm font-semibold leading-6 text-stone-900">{values.metricTarget || "Ще не визначено"}</p>
+        </div>
+        <div className="rounded-2xl bg-stone-50 p-4">
+          <p className="text-xs font-bold tracking-wide text-stone-500 uppercase">Власник результату</p>
+          <p className="mt-2 text-sm font-semibold leading-6 text-stone-900">{owner || "Не визначено"}</p>
+        </div>
+        <div className="rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:col-span-2">
+          <p className="text-xs font-bold tracking-wide text-sky-900 uppercase">Коментар виконавця · ризики й пропозиції</p>
+          <p className="mt-2 text-sm leading-6 text-stone-800">{values.executorComment || "Коментаря поки немає."}</p>
+          {values.proposedMetric ? <p className="mt-3 border-t border-sky-200 pt-3 text-sm leading-6 text-stone-800"><span className="font-bold">Запропонована метрика: </span>{values.proposedMetric}</p> : null}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+          <p className="text-xs font-bold tracking-wide text-violet-900 uppercase">{childLabel}</p>
+          {children.length === 0 ? <p className="mt-2 text-sm leading-6 text-stone-600">Поки немає доданих рівнів.</p> : <ul className="mt-2 space-y-2">
+            {children.map((child) => <li className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-stone-800" key={child.id}>{child.title}{child.ownerName ? <span className="ml-2 text-xs font-normal text-stone-500">· {child.ownerName}</span> : null}</li>)}
+          </ul>}
+        </div>
+        <div className="rounded-2xl border border-stone-200 p-4">
+          <p className="text-xs font-bold tracking-wide text-stone-500 uppercase">Контекст і актуальність</p>
+          <dl className="mt-2 space-y-2 text-sm leading-6 text-stone-700">
+            <div><dt className="inline font-bold text-stone-900">Стратегічна задача: </dt><dd className="inline">{task.title}</dd></div>
+            <div><dt className="inline font-bold text-stone-900">Контекст: </dt><dd className="inline">{task.projectName ? `Проєкт: ${task.projectName}` : `Простір: ${task.scopeName}`}</dd></div>
+            <div><dt className="inline font-bold text-stone-900">Оновлено: </dt><dd className="inline">{formatSavedAt(updatedAt) ?? "ще не збережено"}</dd></div>
+          </dl>
+          <ProposalMeta author={proposalAuthorName} updatedAt={proposalUpdatedAt} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HoshinRelationshipMap({ nodes, plan, task }: Readonly<{
+  nodes: readonly TaskHoshinNode[];
+  plan: TaskHoshinPlan | undefined;
+  task: Task;
+}>) {
+  const divisions = nodes.filter((node) => node.level === "division");
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? null;
+  const selectedDivision = selectedNode?.level === "division"
+    ? selectedNode
+    : selectedNode?.parentId
+      ? divisions.find((division) => division.id === selectedNode.parentId) ?? null
+      : null;
+  const selectedDepartment = selectedNode?.level === "department" ? selectedNode : null;
+  const centralValues = valuesFromPlan(plan, task.createdByName);
+  const activeValues = selectedNode ? valuesFromNode(selectedNode, task.createdByName) : centralValues;
+  const activeChildren = selectedNode ? nodes.filter((node) => node.parentId === selectedNode.id) : divisions;
+  const activeOwner = selectedNode?.ownerName || plan?.ownerName || task.createdByName;
+  const activeParentTitle = selectedNode?.level === "department" ? selectedDivision?.title ?? null : selectedNode ? task.title : null;
+
+  return (
+    <section aria-labelledby="hoshin-map-title" className="rounded-3xl border border-violet-200 bg-violet-50/50 p-4 shadow-sm sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-bold tracking-[0.14em] text-violet-800 uppercase">Карта A3</p>
+          <h2 className="mt-1 text-xl font-bold text-stone-950" id="hoshin-map-title">Повна карта цілі, підрозділів і відділів</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-stone-600">Натисніть рівень на карті — нижче відкриється його повна A3-картка. Так можна пройти зв’язок від центральної цілі до конкретного відділу.</p>
+        </div>
+        <span className="w-fit rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-900">{divisions.length} підрозділів</span>
+      </div>
+
+      <nav aria-label="Навігація картою Хошин" className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+        <button className={`rounded-lg px-3 py-2 font-semibold transition ${selectedNode ? "bg-white text-violet-800 hover:bg-violet-100" : "bg-violet-700 text-white"}`} onClick={() => setSelectedNodeId(null)} type="button">Центральна A3</button>
+        {selectedDivision ? <><span aria-hidden="true" className="text-stone-400">›</span><button className={`rounded-lg px-3 py-2 font-semibold transition ${selectedDepartment ? "bg-white text-sky-900 hover:bg-sky-100" : "bg-sky-700 text-white"}`} onClick={() => setSelectedNodeId(selectedDivision.id)} type="button">Підрозділ: {selectedDivision.title}</button></> : null}
+        {selectedDepartment ? <><span aria-hidden="true" className="text-stone-400">›</span><span aria-current="page" className="rounded-lg bg-violet-700 px-3 py-2 font-semibold text-white">Відділ: {selectedDepartment.title}</span></> : null}
+      </nav>
+
+      <div className="mt-5">
+        <button className={`mx-auto block w-full max-w-xl rounded-2xl border-2 bg-amber-50 p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:outline-none ${selectedNode ? "border-amber-400" : "border-violet-700 ring-2 ring-violet-200"}`} onClick={() => setSelectedNodeId(null)} type="button">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-amber-800 uppercase">Центральна ціль · відкрити A3</p>
+          <span className="mt-1 block font-bold text-stone-950">{task.title}</span>
+          <span className="mt-2 block text-xs leading-5 text-stone-700">{shortText(centralValues.action, task.goal || "Дію ще не описано")}</span>
+          <span className="mt-1 block text-xs text-stone-600">Власник: {plan?.ownerName || task.createdByName || "не визначено"}</span>
+          <MetricLine metricName={plan?.metricName ?? ""} metricTarget={plan?.metricTarget ?? ""} />
+        </button>
+        <div aria-hidden="true" className="mx-auto h-6 w-px bg-violet-300" />
+
+        {divisions.length === 0 ? <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-violet-300 bg-white/80 px-4 py-5 text-center text-sm leading-6 text-stone-600">Додайте перший підрозділ нижче — він з’явиться на цій карті та буде пов’язаний із центральною ціллю.</div> : <>
+          <div aria-hidden="true" className="relative hidden h-5 md:block"><span className="absolute top-0 right-[12%] left-[12%] h-px bg-violet-300" /></div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {divisions.map((division) => {
+              const departments = nodes.filter((node) => node.level === "department" && node.parentId === division.id);
+              const isActiveDivision = selectedNode?.id === division.id || selectedDepartment?.parentId === division.id;
+              return <article className="relative rounded-2xl border border-sky-200 bg-white p-3 shadow-sm" key={division.id}>
+                <div aria-hidden="true" className="absolute -top-4 left-1/2 h-4 w-px -translate-x-1/2 bg-violet-300 md:hidden" />
+                <div aria-hidden="true" className="absolute -top-5 left-1/2 hidden h-5 w-px -translate-x-1/2 bg-violet-300 md:block" />
+                <button className={`w-full rounded-xl p-2 text-left transition hover:bg-sky-50 focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:outline-none ${isActiveDivision ? "bg-sky-50 ring-2 ring-sky-200" : ""}`} onClick={() => setSelectedNodeId(division.id)} type="button">
+                  <p className="text-[11px] font-bold tracking-[0.12em] text-sky-800 uppercase">Підрозділ · відкрити A3</p>
+                  <span className="mt-1 block text-base font-bold text-stone-950">{division.title}</span>
+                  <span className="mt-2 block text-xs leading-5 text-stone-600">{shortText(division.action, "Дію ще не описано")}</span>
+                  <span className="mt-2 block text-xs text-stone-600">Власник: {division.ownerName || "не визначено"}</span>
+                  <MetricLine metricName={division.metricName} metricTarget={division.metricTarget} />
+                  <span className="mt-3 block border-t border-sky-100 pt-3 text-sm font-bold text-violet-800">{departments.length} відділів</span>
+                </button>
+                <div className="mt-3 border-l-2 border-sky-200 pl-3">
+                  <p className="text-[11px] font-bold tracking-wide text-stone-500 uppercase">Пов’язані відділи</p>
+                  {departments.length === 0 ? <p className="mt-2 text-xs leading-5 text-stone-500">Ще не додано.</p> : <div className="mt-2 space-y-2">
+                    {departments.map((department) => <button className={`w-full rounded-lg border px-2.5 py-2 text-left text-sm font-semibold transition hover:border-violet-400 hover:bg-violet-50 focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:outline-none ${selectedDepartment?.id === department.id ? "border-violet-500 bg-violet-50 text-violet-950" : "border-stone-200 bg-stone-50 text-stone-800"}`} key={department.id} onClick={() => setSelectedNodeId(department.id)} type="button">{department.title}</button>)}
+                  </div>}
+                </div>
+              </article>;
+            })}
+          </div>
+        </>}
+      </div>
+
+      <div className="mt-6">
+        <HoshinA3Card
+          children={activeChildren}
+          editHref={selectedNode ? `#hoshin-node-${selectedNode.id}` : `#hoshin-central-${task.id}`}
+          level={selectedNode?.level ?? "central"}
+          owner={activeOwner}
+          parentTitle={activeParentTitle}
+          proposalAuthorName={selectedNode?.proposalAuthorName ?? plan?.proposalAuthorName ?? null}
+          proposalUpdatedAt={selectedNode?.proposalUpdatedAt ?? plan?.proposalUpdatedAt ?? null}
+          task={task}
+          title={selectedNode?.title ?? task.title}
+          updatedAt={selectedNode?.updatedAt ?? plan?.updatedAt ?? task.createdAt}
+          values={activeValues}
+        />
+      </div>
     </section>
   );
 }
@@ -570,7 +750,7 @@ export function TaskHoshinKanri({ currentUserName, initialNodes, initialPlans, s
       </section>
 
       {selectedTask ? <>
-        <HoshinRelationshipMap nodes={selectedNodes} plan={selectedPlan} task={selectedTask} />
+        <HoshinRelationshipMap key={selectedTask.id} nodes={selectedNodes} plan={selectedPlan} task={selectedTask} />
         <CentralPlanEditor currentUserName={currentUserName} disabled={disabled} key={selectedTask.id} onSaved={replacePlan} plan={selectedPlan} task={selectedTask} />
         <section className="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-[0.14em] text-stone-500 uppercase">Каскад цілі</p><h2 className="mt-1 text-xl font-bold text-stone-950">Підрозділи й відділи</h2><p className="mt-1 text-sm leading-6 text-stone-600">Кожний рівень отримує дію, метрику та відповідь виконавця. Це допомагає погодити план до початку виконання.</p></div><span className="rounded-full bg-stone-100 px-3 py-1.5 text-sm font-bold text-stone-700">{divisions.length} підрозд.</span></div>
