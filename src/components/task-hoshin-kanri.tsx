@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { taskAreaLabels, taskHorizonLabels, taskStatusLabels } from "@/lib/task-options";
@@ -320,6 +320,9 @@ function HoshinRelationshipMap({ nodes, plan, task }: Readonly<{
 }>) {
   const divisions = nodes.filter((node) => node.level === "division");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  useEffect(() => {
+    setSelectedNodeId(null);
+  }, [task.id]);
   const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? null;
   const selectedDivision = selectedNode?.level === "division"
     ? selectedNode
@@ -750,7 +753,7 @@ export function TaskHoshinKanri({ currentUserName, initialNodes, initialPlans, s
       </section>
 
       {selectedTask ? <>
-        <HoshinRelationshipMap key={selectedTask.id} nodes={selectedNodes} plan={selectedPlan} task={selectedTask} />
+        <HoshinRelationshipMap nodes={selectedNodes} plan={selectedPlan} task={selectedTask} />
         <CentralPlanEditor currentUserName={currentUserName} disabled={disabled} key={selectedTask.id} onSaved={replacePlan} plan={selectedPlan} task={selectedTask} />
         <section className="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-[0.14em] text-stone-500 uppercase">Каскад цілі</p><h2 className="mt-1 text-xl font-bold text-stone-950">Підрозділи й відділи</h2><p className="mt-1 text-sm leading-6 text-stone-600">Кожний рівень отримує дію, метрику та відповідь виконавця. Це допомагає погодити план до початку виконання.</p></div><span className="rounded-full bg-stone-100 px-3 py-1.5 text-sm font-bold text-stone-700">{divisions.length} підрозд.</span></div>
